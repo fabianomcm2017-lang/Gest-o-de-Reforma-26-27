@@ -1,0 +1,1220 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestão de Reforma de Frotas</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            slatebg: '#f1f5f9',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Estilização customizada para barra de rolagem e slider */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    input[type="range"] {
+      accent-color: #0f172a;
+    }
+    .status-slider-pronto { accent-color: #16a34a; }
+    .status-slider-inspecao { accent-color: #2563eb; }
+    .status-slider-checklist { accent-color: #d97706; }
+    .status-slider-nobox { accent-color: #ea580c; }
+    .status-slider-aguardandobox { accent-color: #dc2626; }
+
+    /* Animações suaves para modais e cards */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-animate {
+      animation: fadeIn 0.18s ease-out;
+    }
+    .card-hover {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(15, 23, 42, 0.04);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Cabeçalho Principal -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <!-- Logo e Título -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-900 flex items-center justify-center shadow-inner shrink-0">
+            <i class="fa-solid fa-screwdriver-wrench text-lg"></i>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Gestão de Reforma de Frotas</h1>
+            <p class="text-xs text-slate-400">Painel operacional de controle por modelo, frente e status de oficina</p>
+          </div>
+        </div>
+
+        <!-- Ações do Topo -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Menu de Dados (Exportar / Importar / Resetar) -->
+          <div class="relative inline-block">
+            <button id="btnDataMenu" onclick="toggleDataMenu()" class="px-3 py-2 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 flex items-center gap-2 transition">
+              <i class="fa-solid fa-database"></i>
+              <span>Dados</span>
+              <i class="fa-solid fa-chevron-down text-[10px]"></i>
+            </button>
+            <div id="dataMenu" class="hidden absolute right-0 mt-2 w-56 bg-white text-slate-800 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50">
+              <button onclick="exportCSV()" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center gap-2.5">
+                <i class="fa-solid fa-file-csv text-emerald-600 w-4"></i> Exportar CSV (Excel)
+              </button>
+              <button onclick="exportJSON()" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center gap-2.5">
+                <i class="fa-solid fa-file-code text-blue-600 w-4"></i> Exportar Backup (JSON)
+              </button>
+              <button onclick="triggerImport()" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 flex items-center gap-2.5">
+                <i class="fa-solid fa-upload text-amber-600 w-4"></i> Importar Backup (JSON)
+              </button>
+              <div class="my-1 border-t border-slate-200"></div>
+              <button onclick="confirmResetDemo()" class="w-full text-left px-4 py-2 text-sm hover:bg-amber-50 text-amber-700 flex items-center gap-2.5">
+                <i class="fa-solid fa-rotate-left w-4"></i> Restaurar Dados Exemplo
+              </button>
+              <button onclick="confirmClearAll()" class="w-full text-left px-4 py-2 text-sm hover:bg-red-50 text-red-600 flex items-center gap-2.5">
+                <i class="fa-solid fa-trash-can w-4"></i> Limpar Todos os Dados
+              </button>
+            </div>
+            <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importJSON(event)">
+          </div>
+
+          <button onclick="openModal()" class="px-4 py-2 text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-900 rounded-lg shadow-sm flex items-center gap-2 transition active:scale-95">
+            <i class="fa-solid fa-plus"></i>
+            <span>Novo Equipamento</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex-1 space-y-5">
+
+    <!-- Legenda de Cores Fixa e Discreta -->
+    <div class="bg-white rounded-xl border border-slate-200 px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 font-semibold text-slate-600 uppercase tracking-wider text-[11px]">
+        <i class="fa-solid fa-circle-info text-slate-400"></i> Legenda de Posição:
+      </div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span><span class="text-slate-700 font-medium">Pronto</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span><span class="text-slate-700 font-medium">Na Inspeção Final</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span><span class="text-slate-700 font-medium">Aguardando Check List</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-600"></span><span class="text-slate-700 font-medium">No Box</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span><span class="text-slate-700 font-medium">Aguardando Box</span></span>
+      </div>
+    </div>
+
+    <!-- Cards de Resumo (KPIs) -->
+    <section id="kpiSection" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+      <!-- Renderizado via JS -->
+    </section>
+
+    <!-- Barra de Filtros e Controles de Visualização -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+        <!-- Busca -->
+        <div class="lg:col-span-3">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Buscar Frota / Observação</label>
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="filterSearch" oninput="renderApp()" placeholder="Ex: 1045, motor, vazamento..." class="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+          </div>
+        </div>
+
+        <!-- Filtro Modelo -->
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Modelo</label>
+          <select id="filterModelo" onchange="renderApp()" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="">Todos os modelos</option>
+          </select>
+        </div>
+
+        <!-- Filtro Frente -->
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Frente</label>
+          <select id="filterFrente" onchange="renderApp()" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="">Todas as frentes</option>
+          </select>
+        </div>
+
+        <!-- Filtro Status -->
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+          <select id="filterStatus" onchange="renderApp()" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="">Todos os status</option>
+            <option value="Pronto">Pronto</option>
+            <option value="Na Inspeção Final">Na Inspeção Final</option>
+            <option value="Aguardando Check List">Aguardando Check List</option>
+            <option value="No Box">No Box</option>
+            <option value="Aguardando Box">Aguardando Box</option>
+          </select>
+        </div>
+
+        <!-- Agrupar por -->
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Agrupar por</label>
+          <select id="groupBy" onchange="renderApp()" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="frente">Frente de Trabalho</option>
+            <option value="modelo">Modelo</option>
+            <option value="none">Sem Agrupamento</option>
+          </select>
+        </div>
+
+        <!-- Alternar Modo de Visualização -->
+        <div class="lg:col-span-1 flex items-center justify-end gap-1">
+          <button id="btnViewCards" onclick="setViewMode('cards')" title="Visualização em Cards" class="flex-1 lg:flex-none px-3 py-2 rounded-lg text-sm font-medium border transition">
+            <i class="fa-solid fa-grip"></i>
+          </button>
+          <button id="btnViewTable" onclick="setViewMode('table')" title="Visualização em Tabela" class="flex-1 lg:flex-none px-3 py-2 rounded-lg text-sm font-medium border transition">
+            <i class="fa-solid fa-list"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de contagem e limpeza de filtros -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
+        <span id="resultsCount">Mostrando 0 equipamentos</span>
+        <button id="btnClearFilters" onclick="clearFilters()" class="hidden text-amber-700 hover:text-amber-800 font-semibold flex items-center gap-1">
+          <i class="fa-solid fa-filter-circle-xmark"></i> Limpar filtros
+        </button>
+      </div>
+    </section>
+
+    <!-- Área Principal de Listagem (Cards ou Tabela) -->
+    <section id="contentArea" class="space-y-6">
+      <!-- Renderizado dinamicamente via JS -->
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="bg-white border-t border-slate-200 mt-8 py-4 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>Gestão de Reforma de Frotas &bull; Dados salvos automaticamente no navegador</span>
+      <span id="lastSavedInfo">Pronto</span>
+    </div>
+  </footer>
+
+  <!-- Modal de Cadastro / Edição -->
+  <div id="equipmentModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl modal-animate overflow-hidden my-auto">
+      <!-- Header do Modal -->
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-truck-monster text-amber-400"></i>
+          <h2 id="modalTitle" class="text-base font-bold">Novo Equipamento</h2>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white p-1 rounded-lg transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Formulário -->
+      <form id="equipmentForm" onsubmit="saveEquipment(event)" class="p-5 space-y-4">
+        <input type="hidden" id="eqId">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Número da Frota -->
+          <div>
+            <label for="eqFrota" class="block text-xs font-bold text-slate-700 mb-1">Número da Frota <span class="text-red-500">*</span></label>
+            <input type="text" id="eqFrota" required placeholder="Ex: 1045, EQ-201" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+
+          <!-- Modelo -->
+          <div>
+            <label for="eqModelo" class="block text-xs font-bold text-slate-700 mb-1">Modelo do Equipamento <span class="text-red-500">*</span></label>
+            <input type="text" id="eqModelo" required list="modelosList" placeholder="Ex: Colhedora, Trator" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <datalist id="modelosList"></datalist>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Frente -->
+          <div>
+            <label for="eqFrente" class="block text-xs font-bold text-slate-700 mb-1">Frente de Trabalho <span class="text-red-500">*</span></label>
+            <input type="text" id="eqFrente" required list="frentesList" placeholder="Ex: Frente 01" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <datalist id="frentesList"></datalist>
+          </div>
+
+          <!-- Status -->
+          <div>
+            <label for="eqStatus" class="block text-xs font-bold text-slate-700 mb-1">Status da Posição <span class="text-red-500">*</span></label>
+            <select id="eqStatus" onchange="syncSliderColor(); autoAdjustProgressHint();" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium">
+              <option value="Aguardando Box">🔴 Aguardando Box</option>
+              <option value="No Box">🟠 No Box</option>
+              <option value="Aguardando Check List">🟡 Aguardando Check List</option>
+              <option value="Na Inspeção Final">🔵 Na Inspeção Final</option>
+              <option value="Pronto">🟢 Pronto</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Andamento em Porcentagem -->
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div class="flex items-center justify-between mb-2">
+            <label for="eqProgresso" class="text-xs font-bold text-slate-700">Andamento da Reforma</label>
+            <span id="eqProgressoLabel" class="text-sm font-extrabold text-slate-900 bg-white px-2.5 py-0.5 rounded-md border border-slate-200">0%</span>
+          </div>
+          <input type="range" id="eqProgresso" min="0" max="100" step="1" value="0" oninput="updateProgressLabel(this.value)" class="w-full h-2.5 bg-slate-200 rounded-lg cursor-pointer">
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-medium">
+            <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+          </div>
+        </div>
+
+        <!-- Observações após Check List -->
+        <div>
+          <label for="eqObservacoes" class="block text-xs font-bold text-slate-700 mb-1">Observações após Check List</label>
+          <textarea id="eqObservacoes" rows="3" placeholder="Anote pendências técnicas, peças faltantes, itens aprovados no check-list, etc." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 resize-y"></textarea>
+        </div>
+
+        <!-- Botões -->
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+            Cancelar
+          </button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold text-slate-900 bg-amber-500 hover:bg-amber-400 rounded-lg shadow-sm transition flex items-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Salvar Equipamento
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação Personalizado (substitui confirm/alert) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm modal-animate p-5 text-center space-y-4">
+      <div id="confirmIcon" class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <div>
+        <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Confirmar ação</h3>
+        <p id="confirmMessage" class="text-sm text-slate-500 mt-1">Tem certeza que deseja continuar?</p>
+      </div>
+      <div class="flex items-center justify-center gap-2 pt-1">
+        <button onclick="closeConfirmModal()" class="flex-1 px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+          Cancelar
+        </button>
+        <button id="confirmActionBtn" class="flex-1 px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-sm font-medium">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastMessage">Ação realizada com sucesso!</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÕES E CONSTANTES DE STATUS
+    // =========================================================================
+    const STORAGE_KEY = 'gestao_reforma_frotas_v1';
+
+    const STATUS_CONFIG = {
+      'Pronto': {
+        badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        dot: 'bg-emerald-600',
+        bar: 'bg-emerald-500',
+        borderLeft: 'border-l-emerald-500',
+        kpiBg: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+        sliderClass: 'status-slider-pronto',
+        icon: 'fa-circle-check'
+      },
+      'Na Inspeção Final': {
+        badge: 'bg-blue-100 text-blue-800 border-blue-200',
+        dot: 'bg-blue-600',
+        bar: 'bg-blue-500',
+        borderLeft: 'border-l-blue-500',
+        kpiBg: 'bg-blue-50 border-blue-200 text-blue-900',
+        sliderClass: 'status-slider-inspecao',
+        icon: 'fa-clipboard-check'
+      },
+      'Aguardando Check List': {
+        badge: 'bg-amber-100 text-amber-800 border-amber-200',
+        dot: 'bg-amber-500',
+        bar: 'bg-amber-500',
+        borderLeft: 'border-l-amber-500',
+        kpiBg: 'bg-amber-50 border-amber-200 text-amber-900',
+        sliderClass: 'status-slider-checklist',
+        icon: 'fa-list-check'
+      },
+      'No Box': {
+        badge: 'bg-orange-100 text-orange-800 border-orange-200',
+        dot: 'bg-orange-600',
+        bar: 'bg-orange-500',
+        borderLeft: 'border-l-orange-500',
+        kpiBg: 'bg-orange-50 border-orange-200 text-orange-900',
+        sliderClass: 'status-slider-nobox',
+        icon: 'fa-wrench'
+      },
+      'Aguardando Box': {
+        badge: 'bg-red-100 text-red-800 border-red-200',
+        dot: 'bg-red-600',
+        bar: 'bg-red-500',
+        borderLeft: 'border-l-red-500',
+        kpiBg: 'bg-red-50 border-red-200 text-red-900',
+        sliderClass: 'status-slider-aguardandobox',
+        icon: 'fa-clock'
+      }
+    };
+
+    const STATUS_ORDER = [
+      'Pronto',
+      'Na Inspeção Final',
+      'Aguardando Check List',
+      'No Box',
+      'Aguardando Box'
+    ];
+
+    // Dados iniciais realistas para demonstração
+    const DEFAULT_DATA = [
+      {
+        id: 'eq-1',
+        frota: '1045',
+        modelo: 'Colhedora',
+        frente: 'Frente 01',
+        status: 'Pronto',
+        progresso: 100,
+        observacoes: 'Check-list final aprovado. Cortador de base, elevador e sistema hidráulico revisados. Liberada para o campo.',
+        updatedAt: '2026-12-26T07:50:00'
+      },
+      {
+        id: 'eq-2',
+        frota: '1082',
+        modelo: 'Colhedora',
+        frente: 'Frente 01',
+        status: 'Na Inspeção Final',
+        progresso: 92,
+        observacoes: 'Aguardando teste de pressão hidráulica em rotação máxima e validação elétrica do painel.',
+        updatedAt: '2026-12-26T08:10:00'
+      },
+      {
+        id: 'eq-3',
+        frota: '2110',
+        modelo: 'Trator',
+        frente: 'Frente 01',
+        status: 'No Box',
+        progresso: 55,
+        observacoes: 'Substituição de retentores do eixo dianteiro e revisão da transmissão em andamento.',
+        updatedAt: '2026-12-25T16:40:00'
+      },
+      {
+        id: 'eq-4',
+        frota: '3054',
+        modelo: 'Transbordo',
+        frente: 'Frente 02',
+        status: 'Aguardando Check List',
+        progresso: 78,
+        observacoes: 'Solda do cesto finalizada e cilindros montados. Pendente check-list da supervisão de oficina.',
+        updatedAt: '2026-12-25T14:20:00'
+      },
+      {
+        id: 'eq-5',
+        frota: '2148',
+        modelo: 'Trator',
+        frente: 'Frente 02',
+        status: 'Aguardando Box',
+        progresso: 15,
+        observacoes: 'Lavagem concluída. Aguardando liberação de box para abertura do motor e troca de filtros.',
+        updatedAt: '2026-12-24T17:15:00'
+      },
+      {
+        id: 'eq-6',
+        frota: '4012',
+        modelo: 'Caminhão',
+        frente: 'Frente 02',
+        status: 'Pronto',
+        progresso: 100,
+        observacoes: 'Freios, suspensão e tacógrafo aferidos. Pronto para operação.',
+        updatedAt: '2026-12-26T06:30:00'
+      },
+      {
+        id: 'eq-7',
+        frota: '1103',
+        modelo: 'Colhedora',
+        frente: 'Frente 03',
+        status: 'No Box',
+        progresso: 40,
+        observacoes: 'Faltam 2 rolamentos do rolo alimentador (pedido #4892). Previsão de chegada amanhã.',
+        updatedAt: '2026-12-25T11:05:00'
+      },
+      {
+        id: 'eq-8',
+        frota: '3091',
+        modelo: 'Transbordo',
+        frente: 'Frente 03',
+        status: 'Aguardando Box',
+        progresso: 10,
+        observacoes: 'Check-list inicial apontou folga no pino mestre e desgaste nas buchas da articulação.',
+        updatedAt: '2026-12-23T15:00:00'
+      },
+      {
+        id: 'eq-9',
+        frota: '5020',
+        modelo: 'Escavadeira',
+        frente: 'Frente 03',
+        status: 'Na Inspeção Final',
+        progresso: 95,
+        observacoes: 'Sistema de esteiras ajustado e mangueiras trocadas. Falta apenas aferir sensores de temperatura.',
+        updatedAt: '2026-12-26T08:00:00'
+      }
+    ];
+
+    // Estado da aplicação
+    let equipments = [];
+    let viewMode = 'cards'; // 'cards' ou 'table'
+    let pendingConfirmCallback = null;
+
+    // =========================================================================
+    // INICIALIZAÇÃO E PERSISTÊNCIA
+    // =========================================================================
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            equipments = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Erro ao ler localStorage:', e);
+      }
+      equipments = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      saveData();
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(equipments));
+        const now = new Date();
+        document.getElementById('lastSavedInfo').textContent =
+          `Último salvamento: ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+      } catch (e) {
+        console.error('Erro ao salvar no localStorage:', e);
+      }
+    }
+
+    // =========================================================================
+    // FORMATAÇÃO E UTILITÁRIOS
+    // =========================================================================
+    function formatDateTime(isoString) {
+      if (!isoString) return '-';
+      const d = new Date(isoString);
+      if (isNaN(d.getTime())) return '-';
+      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) +
+             ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      document.getElementById('toastMessage').textContent = message;
+      icon.className = isError
+        ? 'fa-solid fa-circle-exclamation text-red-400'
+        : 'fa-solid fa-circle-check text-emerald-400';
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3000);
+    }
+
+    // =========================================================================
+    // ATUALIZAÇÃO DE FILTROS E DATALISTS
+    // =========================================================================
+    function populateSelects() {
+      const modelos = [...new Set(equipments.map(e => e.modelo).filter(Boolean))].sort();
+      const frentes = [...new Set(equipments.map(e => e.frente).filter(Boolean))].sort();
+
+      const selModelo = document.getElementById('filterModelo');
+      const currModelo = selModelo.value;
+      selModelo.innerHTML = '<option value="">Todos os modelos</option>' +
+        modelos.map(m => `<option value="${escapeHTML(m)}">${escapeHTML(m)}</option>`).join('');
+      if (modelos.includes(currModelo)) selModelo.value = currModelo;
+
+      const selFrente = document.getElementById('filterFrente');
+      const currFrente = selFrente.value;
+      selFrente.innerHTML = '<option value="">Todas as frentes</option>' +
+        frentes.map(f => `<option value="${escapeHTML(f)}">${escapeHTML(f)}</option>`).join('');
+      if (frentes.includes(currFrente)) selFrente.value = currFrente;
+
+      // Datalists do modal
+      document.getElementById('modelosList').innerHTML =
+        modelos.map(m => `<option value="${escapeHTML(m)}">`).join('');
+      document.getElementById('frentesList').innerHTML =
+        frentes.map(f => `<option value="${escapeHTML(f)}">`).join('');
+    }
+
+    function getFilteredEquipments() {
+      const search = document.getElementById('filterSearch').value.trim().toLowerCase();
+      const modelo = document.getElementById('filterModelo').value;
+      const frente = document.getElementById('filterFrente').value;
+      const status = document.getElementById('filterStatus').value;
+
+      const hasFilters = Boolean(search || modelo || frente || status);
+      document.getElementById('btnClearFilters').classList.toggle('hidden', !hasFilters);
+
+      return equipments.filter(eq => {
+        if (modelo && eq.modelo !== modelo) return false;
+        if (frente && eq.frente !== frente) return false;
+        if (status && eq.status !== status) return false;
+        if (search) {
+          const hay = `${eq.frota} ${eq.modelo} ${eq.frente} ${eq.status} ${eq.observacoes || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+    }
+
+    function clearFilters() {
+      document.getElementById('filterSearch').value = '';
+      document.getElementById('filterModelo').value = '';
+      document.getElementById('filterFrente').value = '';
+      document.getElementById('filterStatus').value = '';
+      renderApp();
+    }
+
+    function filterByStatusKPI(status) {
+      const sel = document.getElementById('filterStatus');
+      sel.value = sel.value === status ? '' : status;
+      renderApp();
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      const btnCards = document.getElementById('btnViewCards');
+      const btnTable = document.getElementById('btnViewTable');
+
+      if (mode === 'cards') {
+        btnCards.className = 'flex-1 lg:flex-none px-3 py-2 rounded-lg text-sm font-medium border bg-slate-900 text-white border-slate-900 transition';
+        btnTable.className = 'flex-1 lg:flex-none px-3 py-2 rounded-lg text-sm font-medium border bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100 transition';
+      } else {
+        btnTable.className = 'flex-1 lg:flex-none px-3 py-2 rounded-lg text-sm font-medium border bg-slate-900 text-white border-slate-900 transition';
+        btnCards.className = 'flex-1 lg:flex-none px-3 py-2 rounded-lg text-sm font-medium border bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100 transition';
+      }
+      renderApp();
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO DE KPIs
+    // =========================================================================
+    function renderKPIs() {
+      const total = equipments.length;
+      const avg = total > 0
+        ? Math.round(equipments.reduce((acc, e) => acc + Number(e.progresso || 0), 0) / total)
+        : 0;
+
+      const counts = {};
+      STATUS_ORDER.forEach(s => counts[s] = 0);
+      equipments.forEach(e => {
+        if (counts[e.status] !== undefined) counts[e.status]++;
+      });
+
+      const activeFilter = document.getElementById('filterStatus').value;
+
+      const totalCard = `
+        <button onclick="filterByStatusKPI('')" class="text-left rounded-xl p-3 border bg-white border-slate-200 shadow-sm hover:border-slate-400 transition ${activeFilter === '' ? 'ring-2 ring-slate-900' : ''}">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+            <span>Total Frotas</span>
+            <i class="fa-solid fa-layer-group"></i>
+          </div>
+          <div class="text-2xl font-extrabold text-slate-900">${total}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Cadastradas</div>
+        </button>
+      `;
+
+      const statusCards = STATUS_ORDER.map(status => {
+        const cfg = STATUS_CONFIG[status];
+        const isSelected = activeFilter === status;
+        return `
+          <button onclick="filterByStatusKPI('${status}')" class="text-left rounded-xl p-3 border shadow-sm transition hover:brightness-95 ${cfg.kpiBg} ${isSelected ? 'ring-2 ring-slate-900' : ''}">
+            <div class="flex items-center justify-between text-[11px] font-bold mb-1 gap-1">
+              <span class="truncate" title="${status}">${status}</span>
+              <i class="fa-solid ${cfg.icon} shrink-0"></i>
+            </div>
+            <div class="text-2xl font-extrabold">${counts[status]}</div>
+            <div class="text-[11px] opacity-75 mt-0.5">${total ? Math.round((counts[status] / total) * 100) : 0}% da frota</div>
+          </button>
+        `;
+      }).join('');
+
+      const avgCard = `
+        <div class="rounded-xl p-3 border bg-slate-900 border-slate-800 text-white shadow-sm">
+          <div class="flex items-center justify-between text-slate-400 text-xs font-semibold mb-1">
+            <span>Média Geral</span>
+            <i class="fa-solid fa-chart-line text-amber-400"></i>
+          </div>
+          <div class="text-2xl font-extrabold text-amber-400">${avg}%</div>
+          <div class="w-full bg-slate-700 rounded-full h-1.5 mt-2 overflow-hidden">
+            <div class="bg-amber-400 h-1.5 rounded-full transition-all duration-300" style="width: ${avg}%"></div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('kpiSection').innerHTML = totalCard + statusCards + avgCard;
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO PRINCIPAL (CARDS E TABELA)
+    // =========================================================================
+    function renderApp() {
+      populateSelects();
+      renderKPIs();
+
+      const filtered = getFilteredEquipments();
+      const groupBy = document.getElementById('groupBy').value;
+      const contentArea = document.getElementById('contentArea');
+
+      document.getElementById('resultsCount').textContent =
+        `Mostrando ${filtered.length} de ${equipments.length} equipamento${equipments.length !== 1 ? 's' : ''}`;
+
+      if (filtered.length === 0) {
+        contentArea.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-3">
+            <div class="w-14 h-14 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto text-2xl">
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-700">Nenhum equipamento encontrado</h3>
+            <p class="text-sm text-slate-500 max-w-md mx-auto">Tente ajustar os filtros de busca ou cadastre um novo equipamento na frota.</p>
+            <button onclick="openModal()" class="mt-2 px-4 py-2 text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-900 rounded-lg transition">
+              <i class="fa-solid fa-plus mr-1"></i> Cadastrar Equipamento
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (groupBy === 'none') {
+        contentArea.innerHTML = viewMode === 'cards'
+          ? renderCardsGrid(filtered)
+          : renderTableView(filtered);
+        return;
+      }
+
+      // Agrupamento
+      const groups = {};
+      filtered.forEach(eq => {
+        const key = groupBy === 'frente' ? (eq.frente || 'Sem Frente') : (eq.modelo || 'Sem Modelo');
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(eq);
+      });
+
+      const sortedKeys = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+      contentArea.innerHTML = sortedKeys.map(groupName => {
+        const items = groups[groupName];
+        const groupAvg = Math.round(items.reduce((acc, i) => acc + Number(i.progresso || 0), 0) / items.length);
+        const iconClass = groupBy === 'frente' ? 'fa-location-dot' : 'fa-tractor';
+
+        return `
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-sm">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center text-sm">
+                  <i class="fa-solid ${iconClass}"></i>
+                </span>
+                <h2 class="text-base font-bold text-slate-900">${escapeHTML(groupName)}</h2>
+                <span class="text-xs font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+                  ${items.length} ${items.length === 1 ? 'equip.' : 'equips.'}
+                </span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="text-xs font-semibold text-slate-500">Média do grupo: <strong class="text-slate-900">${groupAvg}%</strong></span>
+                <div class="w-24 bg-slate-200 rounded-full h-2 overflow-hidden hidden sm:block">
+                  <div class="bg-slate-800 h-2 rounded-full" style="width: ${groupAvg}%"></div>
+                </div>
+              </div>
+            </div>
+            ${viewMode === 'cards' ? renderCardsGrid(items) : renderTableView(items)}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCardsGrid(items) {
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          ${items.map(eq => {
+            const cfg = STATUS_CONFIG[eq.status] || STATUS_CONFIG['Aguardando Box'];
+            return `
+              <article class="bg-white rounded-2xl border border-slate-200 border-l-4 ${cfg.borderLeft} shadow-sm card-hover flex flex-col overflow-hidden">
+                <!-- Topo do Card -->
+                <div class="p-4 pb-3 flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-lg font-extrabold text-slate-900 tracking-tight">Frota ${escapeHTML(eq.frota)}</span>
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${cfg.badge} flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full ${cfg.dot}"></span>
+                        ${escapeHTML(eq.status)}
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs text-slate-500 font-medium mt-1">
+                      <span class="flex items-center gap-1"><i class="fa-solid fa-tractor text-slate-400"></i> ${escapeHTML(eq.modelo)}</span>
+                      <span class="flex items-center gap-1"><i class="fa-solid fa-location-dot text-slate-400"></i> ${escapeHTML(eq.frente)}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button onclick="openModal('${eq.id}')" title="Editar equipamento" class="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition">
+                      <i class="fa-solid fa-pen-to-square"></i>
+                    </button>
+                    <button onclick="confirmDelete('${eq.id}')" title="Excluir equipamento" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Barra de Progresso + Edição Rápida -->
+                <div class="px-4 py-2.5 bg-slate-50/70 border-y border-slate-100 space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold text-slate-600">Andamento da Reforma</span>
+                    <span class="font-extrabold text-slate-900 text-sm">${eq.progresso}%</span>
+                  </div>
+                  <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                    <div class="${cfg.bar} h-2.5 rounded-full transition-all duration-300" style="width: ${eq.progresso}%"></div>
+                  </div>
+
+                  <!-- Edição rápida inline -->
+                  <div class="grid grid-cols-12 gap-2 pt-1 items-center">
+                    <div class="col-span-7">
+                      <select onchange="quickUpdateStatus('${eq.id}', this.value)" class="w-full text-[11px] font-semibold px-2 py-1 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-1 focus:ring-amber-500">
+                        ${STATUS_ORDER.map(s => `<option value="${s}" ${eq.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="col-span-5 flex items-center gap-1.5">
+                      <input type="range" min="0" max="100" value="${eq.progresso}" onchange="quickUpdateProgress('${eq.id}', this.value)" class="w-full h-1.5 cursor-pointer ${cfg.sliderClass}" title="Ajustar % rapidamente">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Observações pós Check List -->
+                <div class="p-4 pt-3 flex-1 flex flex-col justify-between gap-3">
+                  <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
+                      <i class="fa-solid fa-clipboard-list"></i> Obs. após Check List
+                    </div>
+                    <p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line ${eq.observacoes ? '' : 'italic text-slate-400'}">
+                      ${eq.observacoes ? escapeHTML(eq.observacoes) : 'Nenhuma observação registrada.'}
+                    </p>
+                  </div>
+                  <div class="text-[10px] text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100">
+                    <span><i class="fa-regular fa-clock mr-1"></i>Atualizado: ${formatDateTime(eq.updatedAt)}</span>
+                    <button onclick="openModal('${eq.id}')" class="text-amber-700 hover:underline font-semibold">Editar obs.</button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderTableView(items) {
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                  <th class="px-4 py-3">Frota</th>
+                  <th class="px-4 py-3">Modelo</th>
+                  <th class="px-4 py-3">Frente</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 w-44">Andamento</th>
+                  <th class="px-4 py-3">Obs. Check List</th>
+                  <th class="px-4 py-3">Atualizado</th>
+                  <th class="px-4 py-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${items.map(eq => {
+                  const cfg = STATUS_CONFIG[eq.status] || STATUS_CONFIG['Aguardando Box'];
+                  return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                      <td class="px-4 py-3 font-extrabold text-slate-900 whitespace-nowrap">${escapeHTML(eq.frota)}</td>
+                      <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${escapeHTML(eq.modelo)}</td>
+                      <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${escapeHTML(eq.frente)}</td>
+                      <td class="px-4 py-3 whitespace-nowrap">
+                        <select onchange="quickUpdateStatus('${eq.id}', this.value)" class="text-xs font-bold px-2.5 py-1 rounded-full border ${cfg.badge} focus:outline-none cursor-pointer">
+                          ${STATUS_ORDER.map(s => `<option value="${s}" ${eq.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                        </select>
+                      </td>
+                      <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                          <div class="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden min-w-[60px]">
+                            <div class="${cfg.bar} h-2 rounded-full" style="width: ${eq.progresso}%"></div>
+                          </div>
+                          <span class="text-xs font-bold text-slate-800 w-9 text-right">${eq.progresso}%</span>
+                        </div>
+                      </td>
+                      <td class="px-4 py-3 text-xs text-slate-600 max-w-xs truncate" title="${escapeHTML(eq.observacoes || '')}">
+                        ${eq.observacoes ? escapeHTML(eq.observacoes) : '<span class="italic text-slate-400">-</span>'}
+                      </td>
+                      <td class="px-4 py-3 text-[11px] text-slate-400 whitespace-nowrap">${formatDateTime(eq.updatedAt)}</td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <button onclick="openModal('${eq.id}')" title="Editar" class="p-1.5 text-slate-400 hover:text-slate-900 rounded-lg hover:bg-slate-200 transition">
+                          <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button onclick="confirmDelete('${eq.id}')" title="Excluir" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition">
+                          <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // EDIÇÃO RÁPIDA (STATUS E PORCENTAGEM)
+    // =========================================================================
+    function quickUpdateStatus(id, newStatus) {
+      const idx = equipments.findIndex(e => e.id === id);
+      if (idx === -1) return;
+      equipments[idx].status = newStatus;
+      if (newStatus === 'Pronto' && equipments[idx].progresso < 100) {
+        equipments[idx].progresso = 100;
+      }
+      equipments[idx].updatedAt = new Date().toISOString();
+      saveData();
+      renderApp();
+      showToast(`Frota ${equipments[idx].frota}: status alterado para "${newStatus}".`);
+    }
+
+    function quickUpdateProgress(id, newProgress) {
+      const idx = equipments.findIndex(e => e.id === id);
+      if (idx === -1) return;
+      equipments[idx].progresso = Number(newProgress);
+      equipments[idx].updatedAt = new Date().toISOString();
+      saveData();
+      renderApp();
+      showToast(`Frota ${equipments[idx].frota}: andamento atualizado para ${newProgress}%.`);
+    }
+
+    // =========================================================================
+    // MODAL DE CADASTRO E EDIÇÃO
+    // =========================================================================
+    function openModal(id = null) {
+      const modal = document.getElementById('equipmentModal');
+      const form = document.getElementById('equipmentForm');
+      form.reset();
+
+      if (id) {
+        const eq = equipments.find(e => e.id === id);
+        if (!eq) return;
+        document.getElementById('modalTitle').textContent = `Editar Frota ${eq.frota}`;
+        document.getElementById('eqId').value = eq.id;
+        document.getElementById('eqFrota').value = eq.frota;
+        document.getElementById('eqModelo').value = eq.modelo;
+        document.getElementById('eqFrente').value = eq.frente;
+        document.getElementById('eqStatus').value = eq.status;
+        document.getElementById('eqProgresso').value = eq.progresso;
+        document.getElementById('eqObservacoes').value = eq.observacoes || '';
+        updateProgressLabel(eq.progresso);
+      } else {
+        document.getElementById('modalTitle').textContent = 'Novo Equipamento';
+        document.getElementById('eqId').value = '';
+        document.getElementById('eqStatus').value = 'Aguardando Box';
+        document.getElementById('eqProgresso').value = 0;
+        updateProgressLabel(0);
+      }
+
+      syncSliderColor();
+      modal.classList.remove('hidden');
+      setTimeout(() => document.getElementById('eqFrota').focus(), 100);
+    }
+
+    function closeModal() {
+      document.getElementById('equipmentModal').classList.add('hidden');
+    }
+
+    function updateProgressLabel(val) {
+      document.getElementById('eqProgressoLabel').textContent = `${val}%`;
+    }
+
+    function syncSliderColor() {
+      const status = document.getElementById('eqStatus').value;
+      const slider = document.getElementById('eqProgresso');
+      const cfg = STATUS_CONFIG[status];
+      slider.className = `w-full h-2.5 bg-slate-200 rounded-lg cursor-pointer ${cfg ? cfg.sliderClass : ''}`;
+    }
+
+    function autoAdjustProgressHint() {
+      const status = document.getElementById('eqStatus').value;
+      const slider = document.getElementById('eqProgresso');
+      if (status === 'Pronto' && Number(slider.value) < 100) {
+        slider.value = 100;
+        updateProgressLabel(100);
+      }
+    }
+
+    function saveEquipment(event) {
+      event.preventDefault();
+      const id = document.getElementById('eqId').value;
+      const frota = document.getElementById('eqFrota').value.trim();
+      const modelo = document.getElementById('eqModelo').value.trim();
+      const frente = document.getElementById('eqFrente').value.trim();
+      const status = document.getElementById('eqStatus').value;
+      const progresso = Number(document.getElementById('eqProgresso').value);
+      const observacoes = document.getElementById('eqObservacoes').value.trim();
+      const updatedAt = new Date().toISOString();
+
+      if (id) {
+        const idx = equipments.findIndex(e => e.id === id);
+        if (idx !== -1) {
+          equipments[idx] = { ...equipments[idx], frota, modelo, frente, status, progresso, observacoes, updatedAt };
+          showToast(`Frota ${frota} atualizada com sucesso!`);
+        }
+      } else {
+        const newId = 'eq-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        equipments.unshift({ id: newId, frota, modelo, frente, status, progresso, observacoes, updatedAt });
+        showToast(`Frota ${frota} cadastrada com sucesso!`);
+      }
+
+      saveData();
+      closeModal();
+      renderApp();
+    }
+
+    // =========================================================================
+    // CONFIRMAÇÃO E EXCLUSÃO
+    // =========================================================================
+    function openConfirmModal(title, message, onConfirm, isDanger = true) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      const icon = document.getElementById('confirmIcon');
+      const btn = document.getElementById('confirmActionBtn');
+
+      if (isDanger) {
+        icon.className = 'w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl';
+        btn.className = 'flex-1 px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition';
+      } else {
+        icon.className = 'w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-xl';
+        btn.className = 'flex-1 px-4 py-2 text-sm font-semibold text-slate-900 bg-amber-500 hover:bg-amber-400 rounded-lg transition';
+      }
+
+      pendingConfirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      pendingConfirmCallback = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (typeof pendingConfirmCallback === 'function') {
+        pendingConfirmCallback();
+      }
+      closeConfirmModal();
+    });
+
+    function confirmDelete(id) {
+      const eq = equipments.find(e => e.id === id);
+      if (!eq) return;
+      openConfirmModal(
+        `Excluir Frota ${eq.frota}?`,
+        'Esta ação removerá o equipamento permanentemente do painel.',
+        () => {
+          equipments = equipments.filter(e => e.id !== id);
+          saveData();
+          renderApp();
+          showToast(`Frota ${eq.frota} excluída.`);
+        }
+      );
+    }
+
+    function confirmResetDemo() {
+      toggleDataMenu(false);
+      openConfirmModal(
+        'Restaurar dados de exemplo?',
+        'Os dados atuais serão substituídos pelos registros iniciais de demonstração.',
+        () => {
+          equipments = JSON.parse(JSON.stringify(DEFAULT_DATA));
+          saveData();
+          renderApp();
+          showToast('Dados de exemplo restaurados!');
+        },
+        false
+      );
+    }
+
+    function confirmClearAll() {
+      toggleDataMenu(false);
+      openConfirmModal(
+        'Limpar todos os dados?',
+        'Todos os equipamentos cadastrados serão apagados. Faça um backup antes se necessário.',
+        () => {
+          equipments = [];
+          saveData();
+          renderApp();
+          showToast('Todos os dados foram removidos.');
+        }
+      );
+    }
+
+    // =========================================================================
+    // MENU DE DADOS, EXPORTAÇÃO E IMPORTAÇÃO
+    // =========================================================================
+    function toggleDataMenu(forceState) {
+      const menu = document.getElementById('dataMenu');
+      if (typeof forceState === 'boolean') {
+        menu.classList.toggle('hidden', !forceState);
+      } else {
+        menu.classList.toggle('hidden');
+      }
+    }
+
+    // Fechar menu ao clicar fora
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('dataMenu');
+      const btn = document.getElementById('btnDataMenu');
+      if (!menu.contains(e.target) && !btn.contains(e.target)) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    // Fechar modais com ESC
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closeConfirmModal();
+        toggleDataMenu(false);
+      }
+    });
+
+    function exportJSON() {
+      toggleDataMenu(false);
+      const blob = new Blob([JSON.stringify(equipments, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `backup_reforma_frotas_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado!');
+    }
+
+    function exportCSV() {
+      toggleDataMenu(false);
+      const headers = ['Frota', 'Modelo', 'Frente', 'Status', 'Progresso (%)', 'Observacoes Check List', 'Ultima Atualizacao'];
+      const rows = equipments.map(eq => [
+        eq.frota,
+        eq.modelo,
+        eq.frente,
+        eq.status,
+        eq.progresso,
+        (eq.observacoes || '').replace(/\r?\n/g, ' '),
+        formatDateTime(eq.updatedAt)
+      ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(';'));
+
+      const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `reforma_frotas_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Planilha CSV exportada!');
+    }
+
+    function triggerImport() {
+      toggleDataMenu(false);
+      document.getElementById('importFileInput').click();
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed)) throw new Error('Formato inválido');
+          equipments = parsed;
+          saveData();
+          renderApp();
+          showToast(`Importados ${parsed.length} equipamentos com sucesso!`);
+        } catch (err) {
+          showToast('Arquivo JSON inválido. Verifique o backup.', true);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // =========================================================================
+    // BOOT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      setViewMode('cards');
+    });
+  </script>
+</body>
+</html>
+```
